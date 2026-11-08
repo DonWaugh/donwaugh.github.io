@@ -6,13 +6,17 @@ on:
     types: [opened, edited]
   schedule:
     - cron: "0 16 * * *"
-    
+
 jobs:
   build:
     name: Generate blog
     runs-on: ubuntu-24.04
     if: ${{ github.event.repository.owner.id == github.event.sender.id || github.event_name == 'schedule' }}
-    permissions: write-all
+    permissions:
+      contents: write
+      issues: read
+      pages: write
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -31,7 +35,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: 3.8
+          python-version: "3.11"
 
       - name: Clone source code
         run: |
@@ -55,6 +59,11 @@ jobs:
           cp -a /opt/Gmeek/backup ${{ github.workspace }} 
           cp /opt/Gmeek/blogBase.json ${{ github.workspace }} 
           
+      - name: Self-host Primer CSS
+        run: |
+          curl -sL -o docs/primer.css "https://cdnjs.cloudflare.com/ajax/libs/Primer/21.0.7/primer.css"
+          grep -rl "mirrors.sustech.edu.cn/cdnjs/ajax/libs/Primer/21.0.7/primer.css" docs/ | xargs -r sed -i "s|https://mirrors.sustech.edu.cn/cdnjs/ajax/libs/Primer/21.0.7/primer.css|/primer.css|g"
+
       - name: update html
         run: |
           git config --local user.email "$(jq -r ".email" config.json)"
@@ -84,6 +93,10 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
